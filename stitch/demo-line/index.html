@@ -80,16 +80,16 @@
   <!-- Setup form + call panel -->
   <div class="bg-surface-container-lowest rounded-xl shadow-sm p-6 md:p-8">
     <form id="setup-form" class="space-y-5">
-      <div>
+      <div class="text-center">
         <label for="input-business-name" class="font-body text-sm font-medium block mb-2">Business name</label>
         <input id="input-business-name" name="business_name" type="text" required placeholder="e.g. Summit Heating &amp; Air"
-          class="w-full max-w-xs bg-white border border-outline-variant rounded-lg px-4 py-2.5 font-body focus:ring-2 focus:ring-primary focus:border-primary"/>
+          class="block mx-auto w-full max-w-xs bg-white border border-outline-variant rounded-lg px-4 py-2.5 font-body focus:ring-2 focus:ring-primary focus:border-primary"/>
       </div>
 
-      <div>
+      <div class="text-center">
         <label for="input-trade" class="font-body text-sm font-medium block mb-2">Trade</label>
         <select id="input-trade" name="trade"
-          class="w-full max-w-[200px] bg-white border border-outline-variant rounded-lg px-4 py-2.5 font-body focus:ring-2 focus:ring-primary focus:border-primary">
+          class="block mx-auto w-full max-w-[200px] bg-white border border-outline-variant rounded-lg px-4 py-2.5 font-body focus:ring-2 focus:ring-primary focus:border-primary">
           <option value="hvac">HVAC</option>
           <option value="plumbing">Plumbing</option>
           <option value="electrical">Electrical</option>
@@ -97,10 +97,10 @@
         </select>
       </div>
 
-      <div>
+      <div class="text-center">
         <label for="input-hours" class="font-body text-sm font-medium block mb-2">Business hours</label>
         <input id="input-hours" name="hours" type="text" required placeholder="e.g. 8am–6pm weekdays"
-          class="w-full max-w-xs bg-white border border-outline-variant rounded-lg px-4 py-2.5 font-body focus:ring-2 focus:ring-primary focus:border-primary"/>
+          class="block mx-auto w-full max-w-xs bg-white border border-outline-variant rounded-lg px-4 py-2.5 font-body focus:ring-2 focus:ring-primary focus:border-primary"/>
       </div>
 
       <button id="call-btn" type="submit"
