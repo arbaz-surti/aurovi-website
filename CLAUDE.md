@@ -14,6 +14,8 @@ of vanilla JS. The deployable site root is the **`stitch/`** directory (not the 
 - `stitch/index.html` — the main landing page. Contains the **"Claim Your Spot" contact
   form** (`#journey-form`), the modal logic, custom dropdowns, and the FAQ accordion.
 - `stitch/case-studies/` — case-study pages (currently **untracked / not yet deployed**).
+- `stitch/missed-calls/` — the missed-call revenue calculator (live interactive lead magnet,
+  `index.html` + `calc.js`). Deployed at `aurovi.ai/missed-calls`.
 - `brand/` — brand assets (logos, colors).
 - `case-studies/` — Markdown **source** for case studies (working files, not the live site).
 - `docs/superpowers/specs/` — design specs/notes.
@@ -32,6 +34,12 @@ paths, by design:
 - **Lead magnets** (built in **Tally**): Tally → n8n webhook (**W1**) → n8n inserts the
   lead (`service_role`) and emails the free resource. n8n is in the request path because
   delivery is the point.
+- **Interactive tools** (e.g. `stitch/missed-calls/`): the deliverable is renderable
+  client-side, so it follows the contact-form pattern instead — direct Supabase insert first,
+  **then reveal the result inline on the page immediately** (no wait on an inbox), **then**
+  a best-effort n8n webhook call to email a copy. This is why n8n is *not* in the delivery
+  path here the way it is for Tally magnets: the on-page render is the durable copy, the
+  email is a convenience copy.
 
 ### Schema model — hybrid
 A few **common columns** every form shares + one **`responses` JSONB** that absorbs each
@@ -44,6 +52,9 @@ Each form sets `source` (stable slug) + `source_name` (human label):
 - `website-contact` / "Website Contact Form"
 - `lm-sop-engine` / "10-Minute SOP Engine"
 - `lm-lead-recovery` / "7-Day Lead Recovery Sequence"
+- `lm-missed-call-calculator` / "Missed-Call Revenue Calculator" — `responses` also carries
+  `trade`, `inputs`, `results` (including `results.monthlyLoss`, the self-reported dollar
+  figure — sort by it to prioritize outreach), `assumptions_used`, and `results_url`.
 
 Filter by `source` / `source_name` in the Table Editor to slice leads by channel.
 

@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Missed-Call Revenue Calculator | Aurovi</title>
+<meta name="description" content="See what missed calls are costing your home-service business. Four numbers, thirty seconds, no email required."/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&amp;family=Inter:wght@100..900&amp;display=swap" rel="stylesheet"/>
+<style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fafaf8;
+            color: #1d1c17;
+            -webkit-font-smoothing: antialiased;
+        }
+        .font-serif { font-family: 'Fraunces', serif; }
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            border-radius: 0.25rem;
+            background: #e7e2da;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 9999px;
+            background: #D97706;
+            cursor: pointer;
+            border: 3px solid #ffffff;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 9999px;
+            background: #D97706;
+            cursor: pointer;
+            border: 3px solid #ffffff;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+        .disclosure-caret { transition: transform 0.2s ease; }
+        .rotate-90 { transform: rotate(90deg); }
+        @media (max-width: 767px) {
+            body { padding-bottom: 84px; } /* room for sticky bar */
+        }
+    </style>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "primary": "#D97706",
+              "on-primary": "#ffffff",
+              "secondary": "#9a4614",
+              "background": "#fafaf8",
+              "on-surface": "#1d1c17",
+              "on-surface-variant": "#554336",
+              "surface-container": "#f2ede5",
+              "surface-container-low": "#f8f3eb",
+              "surface-container-high": "#ece8e0",
+              "surface-container-highest": "#e7e2da",
+              "surface-container-lowest": "#ffffff",
+              "outline-variant": "#dbc2b0",
+              "primary-container": "#D97706",
+            },
+            fontFamily: {
+              "headline": ["Fraunces", "serif"],
+              "body": ["Inter", "sans-serif"],
+              "label": ["Inter", "sans-serif"]
+            },
+            borderRadius: {"DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem"},
+          },
+        },
+      }
+    </script>
+</head>
+<body class="bg-background text-on-surface">
+
+<!-- Minimal header — no site nav, no competing CTAs. This is a campaign page. -->
+<header class="max-w-7xl mx-auto px-5 md:px-12 py-6">
+  <a href="https://aurovi.ai" class="flex items-center gap-1 w-fit">
+    <svg width="32" height="32" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+      <path d="M 32.1 13 A 14 14 0 1 1 7.9 13" stroke="#1F1A14" stroke-width="5" stroke-linecap="round"/>
+      <path d="M 7.9 13 A 14 14 0 0 1 32.1 13" stroke="#D97706" stroke-width="5" stroke-linecap="round"/>
+    </svg>
+    <span class="text-2xl font-serif font-bold text-primary">Aurovi</span>
+  </a>
+</header>
+
+<main class="max-w-7xl mx-auto px-5 md:px-12 pb-16">
+
+  <!-- Headline -->
+  <div class="max-w-3xl mb-8 md:mb-12">
+    <p class="text-xs font-label font-bold tracking-widest uppercase text-primary/60 mb-3">MISSED-CALL REVENUE CALCULATOR</p>
+    <h1 id="page-headline" class="font-serif font-bold text-4xl md:text-5xl leading-[1.1] tracking-tight">What your phone is costing you.</h1>
+    <p id="page-subhead" class="font-body text-on-surface-variant text-lg mt-4">Four numbers. Thirty seconds. No email required to see it.</p>
+  </div>
+
+  <!-- Trade selector -->
+  <div class="flex flex-wrap gap-2 mb-8">
+    <button data-trade="hvac" class="trade-option font-body text-sm font-medium px-4 py-2 rounded-lg transition-colors duration-200">HVAC</button>
+    <button data-trade="plumbing" class="trade-option font-body text-sm font-medium px-4 py-2 rounded-lg transition-colors duration-200">Plumbing</button>
+    <button data-trade="electrical" class="trade-option font-body text-sm font-medium px-4 py-2 rounded-lg transition-colors duration-200">Electrical</button>
+    <button data-trade="pest" class="trade-option font-body text-sm font-medium px-4 py-2 rounded-lg transition-colors duration-200">Pest control</button>
+  </div>
+
+  <!-- Split panel -->
+  <div class="grid md:grid-cols-2 gap-6 items-start">
+
+    <!-- LEFT: inputs -->
+    <div class="bg-surface-container-lowest rounded-xl shadow-sm p-6 md:p-8">
+      <p class="text-xs font-label font-bold tracking-widest uppercase text-primary/60 mb-6">YOUR NUMBERS</p>
+
+      <div class="space-y-6">
+        <div>
+          <div class="flex justify-between items-baseline mb-2">
+            <label for="input-calls" class="font-body text-sm font-medium">Calls per day</label>
+            <span id="input-calls-out" class="font-serif font-bold text-lg text-primary"></span>
+          </div>
+          <input id="input-calls" type="range" min="1" max="60" step="1" class="w-full"/>
+          <p class="font-body text-xs text-on-surface-variant/70 mt-1">Total inbound calls to your business line each day.</p>
+        </div>
+
+        <div>
+          <div class="flex justify-between items-baseline mb-2">
+            <label for="input-miss" class="font-body text-sm font-medium">How many go unanswered?</label>
+            <span id="input-miss-out" class="font-serif font-bold text-lg text-primary"></span>
+          </div>
+          <input id="input-miss" type="range" min="0" max="60" step="1" class="w-full"/>
+          <p class="font-body text-xs text-on-surface-variant/70 mt-1">Rings out, goes to voicemail, or nobody picks up in time.</p>
+        </div>
+
+        <div>
+          <label for="input-job" class="font-body text-sm font-medium block mb-2">Average job value</label>
+          <div class="relative">
+            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant font-body">$</span>
+            <input id="input-job" type="number" min="0" step="10"
+              class="w-full bg-white border border-outline-variant rounded-lg pl-8 pr-4 py-2.5 font-body focus:ring-2 focus:ring-primary focus:border-primary"/>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between items-baseline mb-2">
+            <label for="input-close" class="font-body text-sm font-medium">Close rate on answered calls</label>
+            <span id="input-close-out" class="font-serif font-bold text-lg text-primary"></span>
+          </div>
+          <input id="input-close" type="range" min="0" max="100" step="1" class="w-full"/>
+        </div>
+      </div>
+
+      <!-- Show the math disclosure -->
+      <div class="mt-8 pt-6 border-t border-outline-variant/30">
+        <button id="math-toggle" type="button" class="flex items-center gap-2 font-body text-sm font-medium text-primary">
+          <span class="disclosure-caret">&#9656;</span>
+          <span>Show the math</span>
+        </button>
+        <div id="math-panel" class="hidden mt-4 space-y-6">
+          <div id="math-steps" class="font-body text-sm text-on-surface space-y-1"></div>
+
+          <div>
+            <p class="font-body text-xs font-semibold uppercase tracking-widest text-on-surface-variant/70 mb-2">Where your numbers came from</p>
+            <div id="input-sources" class="font-body text-xs text-on-surface-variant/80 space-y-2"></div>
+          </div>
+
+          <div>
+            <p class="font-body text-xs font-semibold uppercase tracking-widest text-on-surface-variant/70 mb-2">Shared assumptions: edit if you disagree</p>
+            <div id="assumptions-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: sticky result -->
+    <div class="md:sticky md:top-6">
+      <div class="bg-surface-container-low rounded-xl shadow-sm p-6 md:p-8">
+        <p class="text-xs font-label font-bold tracking-widest uppercase text-primary/60 mb-3">YOU'RE LOSING</p>
+        <p id="result-monthly" class="font-serif font-bold text-primary text-5xl md:text-6xl tracking-tight"></p>
+        <p class="font-body text-on-surface-variant mt-2 mb-1">a month</p>
+        <p id="result-annual" class="font-body text-on-surface-variant text-lg mt-3"></p>
+
+        <div class="h-px bg-outline-variant/30 my-6"></div>
+
+        <div class="grid grid-cols-2 gap-4 mb-6">
+          <div>
+            <p class="text-xs font-label uppercase tracking-widest text-on-surface-variant/70">After hours</p>
+            <p id="result-after-hours" class="font-serif text-2xl font-bold"></p>
+          </div>
+          <div>
+            <p class="text-xs font-label uppercase tracking-widest text-on-surface-variant/70">Business hours</p>
+            <p id="result-business-hours" class="font-serif text-2xl font-bold"></p>
+          </div>
+        </div>
+
+        <div class="flex gap-6 mb-8 font-body text-sm text-on-surface-variant">
+          <p><span id="result-missed-calls" class="font-semibold text-on-surface"></span> missed calls/mo</p>
+          <p><span id="result-jobs-lost" class="font-semibold text-on-surface"></span> jobs lost/mo</p>
+        </div>
+
+        <!-- Email capture -->
+        <div id="capture-form-wrap">
+          <p class="font-body text-sm font-medium mb-3">Get the full breakdown: the math, when the money leaks, what each fix is worth, and a 3-step plan to recover it.</p>
+          <form id="capture-form" class="space-y-3">
+            <input type="text" name="hp_check" class="hidden" tabindex="-1" autocomplete="off"/>
+            <div class="grid grid-cols-5 gap-3">
+              <input name="first_name" type="text" placeholder="First name" required
+                class="col-span-2 w-full bg-white border border-outline-variant rounded-lg px-4 py-2.5 font-body text-sm focus:ring-2 focus:ring-primary focus:border-primary"/>
+              <input name="email" type="email" placeholder="Email address" required
+                class="col-span-3 w-full bg-white border border-outline-variant rounded-lg px-4 py-2.5 font-body text-sm focus:ring-2 focus:ring-primary focus:border-primary"/>
+            </div>
+            <div class="text-left">
+              <button type="submit"
+                class="bg-primary text-on-primary rounded-lg px-6 py-3 font-body font-medium hover:opacity-90 active:scale-95 transition">
+                Get my breakdown
+              </button>
+            </div>
+          </form>
+          <p class="font-body text-xs text-on-surface-variant/70 mt-3">No spam. One report, one follow-up.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Report — hidden until email submitted; rendered instantly client-side -->
+  <div id="report" class="hidden mt-12 md:mt-16 max-w-3xl">
+    <div class="h-px bg-outline-variant/30 mb-10"></div>
+    <p class="text-xs font-label font-bold tracking-widest uppercase text-primary/60 mb-3">YOUR FULL BREAKDOWN</p>
+    <h2 class="font-serif font-bold text-3xl md:text-4xl mb-8">Here's the plan.</h2>
+    <div id="report-content"></div>
+
+    <div class="mt-12 bg-primary rounded-xl p-8 text-center">
+      <p class="font-serif text-2xl font-bold text-white mb-2">Want to see it running on your own number?</p>
+      <p class="font-body text-white/80 mb-6">We'll set up a live demo line for your business. Call it and hear your own AI answering.</p>
+      <a href="https://aurovi.ai/#journey" class="inline-block bg-white text-primary rounded-lg px-6 py-3 font-body font-medium hover:opacity-90 active:scale-95 transition">
+        Talk to us
+      </a>
+    </div>
+  </div>
+</main>
+
+<!-- Mobile sticky bar — keeps the number visible while adjusting inputs -->
+<div class="md:hidden fixed bottom-0 left-0 right-0 bg-surface-container-low border-t border-outline-variant/30 px-5 py-3 flex items-center justify-between shadow-[0_-4px_12px_rgba(0,0,0,0.06)] z-50">
+  <div>
+    <p class="text-[10px] font-label uppercase tracking-widest text-on-surface-variant/70">You're losing</p>
+    <p id="sticky-monthly" class="font-serif font-bold text-primary text-xl"></p>
+  </div>
+  <a href="#capture-form-wrap" class="bg-primary text-on-primary rounded-lg px-4 py-2 font-body text-sm font-medium">Get report</a>
+</div>
+
+<script src="calc.js"></script>
+</body>
+</html>
