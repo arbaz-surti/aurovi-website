@@ -65,6 +65,12 @@ Filter by `source` / `source_name` in the Table Editor to slice leads by channel
   the n8n W2 thank-you workflow exists.
 - **Adding a lead magnet:** create the Tally form → point its webhook at the n8n W1 webhook
   → set `source`/`source_name` → map answers into `responses`. No code/schema change here.
+- **Form fields and buttons should be sized to their content, not stretched `w-full`.**
+  Arbaz's explicit preference (2026-08-19, from the demo-line page): a dropdown holding a
+  short word like "HVAC" filling the full width of a wide card reads as bloated. Default to
+  a content-appropriate `max-w-*` on text/select inputs and a centered, padding-sized
+  (`block mx-auto px-10`, not `w-full`) button, rather than block-level full-width form
+  elements — even though `w-full` is what `stitch/missed-calls/` already does.
 
 ## Deploy
 

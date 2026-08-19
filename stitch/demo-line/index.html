@@ -83,13 +83,13 @@
       <div>
         <label for="input-business-name" class="font-body text-sm font-medium block mb-2">Business name</label>
         <input id="input-business-name" name="business_name" type="text" required placeholder="e.g. Summit Heating &amp; Air"
-          class="w-full bg-white border border-outline-variant rounded-lg px-4 py-2.5 font-body focus:ring-2 focus:ring-primary focus:border-primary"/>
+          class="w-full max-w-xs bg-white border border-outline-variant rounded-lg px-4 py-2.5 font-body focus:ring-2 focus:ring-primary focus:border-primary"/>
       </div>
 
       <div>
         <label for="input-trade" class="font-body text-sm font-medium block mb-2">Trade</label>
         <select id="input-trade" name="trade"
-          class="w-full bg-white border border-outline-variant rounded-lg px-4 py-2.5 font-body focus:ring-2 focus:ring-primary focus:border-primary">
+          class="w-full max-w-[200px] bg-white border border-outline-variant rounded-lg px-4 py-2.5 font-body focus:ring-2 focus:ring-primary focus:border-primary">
           <option value="hvac">HVAC</option>
           <option value="plumbing">Plumbing</option>
           <option value="electrical">Electrical</option>
@@ -100,11 +100,11 @@
       <div>
         <label for="input-hours" class="font-body text-sm font-medium block mb-2">Business hours</label>
         <input id="input-hours" name="hours" type="text" required placeholder="e.g. 8am–6pm weekdays"
-          class="w-full bg-white border border-outline-variant rounded-lg px-4 py-2.5 font-body focus:ring-2 focus:ring-primary focus:border-primary"/>
+          class="w-full max-w-xs bg-white border border-outline-variant rounded-lg px-4 py-2.5 font-body focus:ring-2 focus:ring-primary focus:border-primary"/>
       </div>
 
       <button id="call-btn" type="submit"
-        class="w-full bg-primary text-on-primary rounded-lg px-6 py-3 font-body font-medium hover:opacity-90 active:scale-95 transition disabled:opacity-50 disabled:cursor-not-allowed">
+        class="block mx-auto bg-primary text-on-primary rounded-lg px-10 py-3 font-body font-medium hover:opacity-90 active:scale-95 transition disabled:opacity-50 disabled:cursor-not-allowed">
         Call now
       </button>
       <p class="font-body text-xs text-on-surface-variant/70 text-center">Uses your browser's mic and speakers. Calls auto-end after 3 minutes.</p>
