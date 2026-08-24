@@ -8,10 +8,11 @@ const SUPABASE_URL = 'https://yzzftkgfxjbipylckxbj.supabase.co';
 // anon key: public by design — safe in client code because of the INSERT-only RLS policy on `leads`.
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl6emZ0a2dmeGpiaXB5bGNreGJqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEwNzAwMjUsImV4cCI6MjA5NjY0NjAyNX0.mQVO5YZUnTTr6wImCtRmcta8JfrDbe681RKRa1ayz2w';
 
-// From the Vapi dashboard. Public key — safe client-side by Vapi's own design,
-// same trust model as the Supabase anon key above.
-const VAPI_PUBLIC_KEY = 'fe2274df-482d-4777-8f12-749019a80adf';
-const VAPI_ASSISTANT_ID = '433bfa17-f4cc-45e6-acda-ab97a1580e9e';
+// Vapi keys: read from window.VAPI_CONFIG if set (injected by setup script or .env.local),
+// otherwise use fallback (for backwards compatibility during migration).
+// Public keys — safe client-side by Vapi's own design, same trust model as Supabase anon key above.
+const VAPI_PUBLIC_KEY = window.VAPI_CONFIG?.VAPI_PUBLIC_KEY || '';
+const VAPI_ASSISTANT_ID = window.VAPI_CONFIG?.VAPI_ASSISTANT_ID || '433bfa17-f4cc-45e6-acda-ab97a1580e9e';
 
 const TRADE_LABELS = {
   hvac: 'HVAC',
