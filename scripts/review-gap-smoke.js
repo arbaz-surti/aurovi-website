@@ -144,7 +144,28 @@ async function main() {
   if (wantReport && !placeId) {
     console.log('\nSKIP report: no placeId (pass --place <id> or use a real --name/--zip that matches)');
   } else if (wantReport) {
-    console.log('\n--- report --- (added in Task 4)');
+    console.log('\n--- report ---');
+    const r1 = await runReport(deps, { placeId, trade, ipHash: 'smoke-' + Date.now() });
+    console.log('status', r1.status);
+    console.log(JSON.stringify(r1.body, null, 2));
+    assert(r1.status === 200, 'report returns 200');
+    const p = r1.body;
+    assert(p.yourRank >= 1 && p.yourRank <= p.fieldSize, 'yourRank is within 1..fieldSize');
+    assert(Array.isArray(p.competitors) && p.competitors.length <= 5, 'at most 5 competitors');
+    assert(p.standings.length === p.fieldSize, 'standings length matches fieldSize');
+    assert(p.standings.filter((row) => row.isYou).length === 1, 'exactly one standings row is you');
+    assert(p.reviewsToPass.every((x) => x.count > 0), 'every reviewsToPass entry is a positive count');
+    assert(p.reviewsToPass.length === Math.max(0, p.yourRank - 1), 'one catch-up target per shop ranked above you');
+    assert(p.velocity && ['rate', 'recency', 'none'].includes(p.velocity.mode), 'velocity has a valid mode');
+    assert([10, 20].includes(p.radiusMiles), 'radiusMiles is 10 or 20');
+    assert(p.trade === trade, 'payload echoes the trade');
+
+    if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      const r2 = await runReport(deps, { placeId, trade, ipHash: 'smoke-' + Date.now() });
+      assert(r2.body.cached === true, 'a second identical report is served from cache');
+    } else {
+      console.log('SKIP cache-hit check: SUPABASE_* not in .env.local');
+    }
   }
 
   console.log(failures ? `\n${failures} failure(s)` : '\nall checks passed');

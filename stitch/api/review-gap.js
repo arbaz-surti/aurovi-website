@@ -327,6 +327,97 @@ async function runMatch(deps, body) {
   return { status: 200, body: { candidates } };
 }
 
+async function runReport(deps, body) {
+  const placeId = String(body.placeId || '').trim();
+  const trade = String(body.trade || '').trim();
+  if (!placeId || !TRADES[trade]) return { status: 400, body: { error: 'bad_input' } };
+
+  // 1. Rate limit (before the cache, per spec): every report lookup counts.
+  if (await rateLimited(deps, body.ipHash)) {
+    return { status: 429, body: { error: 'rate_limited' } };
+  }
+
+  // 2. Cache.
+  const cached = await cacheGet(deps, placeId, 'report', REPORT_TTL_MS);
+  if (cached) return { status: 200, body: Object.assign({}, cached, { cached: true }) };
+
+  // 3. Target details.
+  let details;
+  try {
+    details = await placeDetails(deps, placeId);
+  } catch (e) {
+    deps.log('placeDetails failed:', e.status, JSON.stringify(e.detail));
+    return { status: 502, body: { error: 'lookup_unavailable' } };
+  }
+  const target = {
+    placeId: details.id || placeId,
+    name: displayNameText(details.displayName),
+    rating: typeof details.rating === 'number' ? details.rating : null,
+    userRatingCount: typeof details.userRatingCount === 'number' ? details.userRatingCount : 0,
+    address: details.formattedAddress || '',
+    location: details.location || null,
+  };
+  if (!target.location) return { status: 502, body: { error: 'lookup_unavailable' } };
+
+  // 4. Competitor pool: Nearby at 10mi, retry at 20mi, then Text Search fallback.
+  const primaryType = TRADES[trade].primaryType;
+  const passesFilter = (c) =>
+    c.placeId && c.placeId !== target.placeId && c.businessStatus === 'OPERATIONAL' && typeof c.userRatingCount === 'number';
+
+  let radiusMiles = 10;
+  let pool = [];
+  try {
+    const near10 = await nearbySearch(deps, target.location, RADIUS_10MI, primaryType);
+    pool = (near10.places || []).map(normalizeCompetitor);
+
+    if (pool.filter(passesFilter).length < 5) {
+      radiusMiles = 20;
+      const near20 = await nearbySearch(deps, target.location, RADIUS_20MI, primaryType);
+      pool = (near20.places || []).map(normalizeCompetitor);
+    }
+
+    if (pool.filter(passesFilter).length < 5) {
+      const city = cityFromAddress(target.address);
+      if (city) {
+        const ts = await textSearch(deps, TRADES[trade].searchLabel + ' near ' + city, MASK_TEXT_COMPETITORS, 20);
+        const merged = new Map();
+        for (const c of pool.concat((ts.places || []).map(normalizeCompetitor))) {
+          if (c.placeId) merged.set(c.placeId, c);
+        }
+        pool = Array.from(merged.values());
+      }
+    }
+  } catch (e) {
+    deps.log('competitor lookup failed:', e.status, JSON.stringify(e.detail));
+    return { status: 502, body: { error: 'lookup_unavailable' } };
+  }
+
+  // 5. Standings + velocity (pure).
+  const s = buildStandings(target, pool);
+  const velocity = computeVelocity(details.reviews, s.gapToLeader, deps.now());
+  velocity.note = 'Google shows at most a handful of reviews per business, so this is a rough read, not an exact rate.';
+
+  const payload = {
+    you: { name: s.you.name, rating: s.you.rating, userRatingCount: s.you.userRatingCount, placeId: s.you.placeId },
+    competitors: s.competitors,
+    standings: s.standings,
+    yourRank: s.yourRank,
+    fieldSize: s.fieldSize,
+    gapToLeader: s.gapToLeader,
+    reviewsToPass: s.reviewsToPass,
+    velocity,
+    leaderName: s.leaderName,
+    leaderCount: s.leaderCount,
+    competitorCount: s.competitorCount,
+    trade,
+    radiusMiles,
+    fetchedAt: new Date(deps.now()).toISOString(),
+  };
+
+  await cachePut(deps, placeId, 'report', payload);
+  return { status: 200, body: payload };
+}
+
 // ---------- deps ----------
 function makeDeps() {
   return {
@@ -368,7 +459,10 @@ async function handler(req, res) {
       return sendJson(res, r.status, r.body);
     }
     if (body.mode === 'report') {
-      return sendJson(res, 501, { error: 'not_implemented' });
+      const clientIp = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
+      const ipHash = sha256(clientIp + deps.rateSalt);
+      const r = await runReport(deps, { placeId: body.placeId, trade: body.trade, ipHash });
+      return sendJson(res, r.status, r.body);
     }
     return sendJson(res, 400, { error: 'bad_mode' });
   } catch (e) {
@@ -382,5 +476,5 @@ module.exports.default = handler;
 module.exports._internal = {
   TRADES, buildStandings, computeVelocity, normalizeCompetitor, cityFromAddress,
   displayNameText, sha1, sha256, isFiveDigitZip, round,
-  runMatch, makeDeps,
+  runMatch, runReport, makeDeps,
 };
