@@ -169,6 +169,177 @@ function computeVelocity(reviews, gapToLeader, nowMs) {
   return { sampleSize, recentDate, oldestShownDate, estPerMonth: null, yearsToLeader: null, mode: 'recency' };
 }
 
+// ---------- Places API (New) ----------
+async function placesFetch(deps, urlPath, { method = 'POST', mask, body } = {}) {
+  const res = await deps.fetch(PLACES_BASE + urlPath, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Goog-Api-Key': deps.googleKey,
+      'X-Goog-FieldMask': mask,
+    },
+    body: method === 'POST' ? JSON.stringify(body || {}) : undefined,
+  });
+  const text = await res.text();
+  let json = null;
+  try { json = text ? JSON.parse(text) : null; } catch (e) { /* leave null */ }
+  if (!res.ok) {
+    const err = new Error('places_error_' + res.status);
+    err.status = res.status;
+    err.detail = json || text;
+    throw err;
+  }
+  return json || {};
+}
+
+function textSearch(deps, textQuery, mask, maxResultCount) {
+  return placesFetch(deps, '/places:searchText', {
+    mask,
+    body: { textQuery, maxResultCount, regionCode: 'US', languageCode: 'en' },
+  });
+}
+
+function placeDetails(deps, placeId) {
+  return placesFetch(deps, '/places/' + encodeURIComponent(placeId), { method: 'GET', mask: MASK_DETAILS });
+}
+
+function nearbySearch(deps, center, radius, primaryType) {
+  return placesFetch(deps, '/places:searchNearby', {
+    mask: MASK_NEARBY,
+    body: {
+      includedPrimaryTypes: [primaryType],
+      maxResultCount: 20,
+      rankPreference: 'POPULARITY',
+      locationRestriction: { circle: { center, radius } },
+    },
+  });
+}
+
+// ---------- Supabase REST (service-role key; RLS is bypassed) ----------
+async function sbRequest(deps, method, pathAndQuery, { body, prefer } = {}) {
+  const headers = {
+    apikey: deps.supabaseKey,
+    Authorization: 'Bearer ' + deps.supabaseKey,
+    'Content-Type': 'application/json',
+  };
+  if (prefer) headers.Prefer = prefer;
+  const res = await deps.fetch(deps.supabaseUrl + '/rest/v1/' + pathAndQuery, {
+    method,
+    headers,
+    body: body != null ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    const err = new Error('supabase_error_' + res.status);
+    err.status = res.status;
+    err.detail = text;
+    throw err;
+  }
+  return text ? JSON.parse(text) : null;
+}
+
+// Cache and rate limit both fail open: if Supabase is not configured or errors,
+// the report still runs, it just loses caching / throttling for that call.
+async function cacheGet(deps, placeId, kind, ttlMs) {
+  if (!deps.supabaseUrl || !deps.supabaseKey) return null;
+  try {
+    const cutoff = new Date(deps.now() - ttlMs).toISOString();
+    const rows = await sbRequest(
+      deps,
+      'GET',
+      'review_gap_cache?place_id=eq.' + encodeURIComponent(placeId) +
+        '&kind=eq.' + kind +
+        '&fetched_at=gt.' + encodeURIComponent(cutoff) +
+        '&select=payload&limit=1',
+    );
+    return rows && rows.length ? rows[0].payload : null;
+  } catch (e) {
+    deps.log('cacheGet failed:', e.message);
+    return null;
+  }
+}
+
+async function cachePut(deps, placeId, kind, payload) {
+  if (!deps.supabaseUrl || !deps.supabaseKey) return;
+  try {
+    await sbRequest(deps, 'POST', 'review_gap_cache', {
+      body: { place_id: placeId, kind, payload, fetched_at: new Date(deps.now()).toISOString() },
+      prefer: 'resolution=merge-duplicates,return=minimal',
+    });
+  } catch (e) {
+    deps.log('cachePut failed:', e.message);
+  }
+}
+
+async function rateLimited(deps, ipHash) {
+  if (!deps.supabaseUrl || !deps.supabaseKey) return false;
+  try {
+    const cutoff = new Date(deps.now() - RATE_WINDOW_MS).toISOString();
+    const rows = await sbRequest(
+      deps,
+      'GET',
+      'review_gap_ratelimit?ip_hash=eq.' + encodeURIComponent(ipHash) +
+        '&ts=gt.' + encodeURIComponent(cutoff) +
+        '&select=ip_hash&limit=' + (RATE_MAX + 1),
+    );
+    if (rows && rows.length >= RATE_MAX) return true;
+    await sbRequest(deps, 'POST', 'review_gap_ratelimit', { body: { ip_hash: ipHash }, prefer: 'return=minimal' });
+    if (Math.random() < 0.05) {
+      const old = new Date(deps.now() - 24 * 60 * 60 * 1000).toISOString();
+      sbRequest(deps, 'DELETE', 'review_gap_ratelimit?ts=lt.' + encodeURIComponent(old), { prefer: 'return=minimal' })
+        .catch(() => { /* opportunistic sweep, ignore */ });
+    }
+    return false;
+  } catch (e) {
+    deps.log('rateLimited check failed:', e.message);
+    return false;
+  }
+}
+
+// ---------- modes ----------
+async function runMatch(deps, body) {
+  const q = String(body.business_name || '').trim();
+  const zip = String(body.zip || '').trim();
+  if (!q || !isFiveDigitZip(zip)) {
+    return { status: 400, body: { error: 'bad_input', message: 'Enter a business name and a 5 digit ZIP.' } };
+  }
+
+  const matchKey = 'm:' + sha1(q.toLowerCase() + '|' + zip);
+  const cached = await cacheGet(deps, matchKey, 'match', MATCH_TTL_MS);
+  if (cached) return { status: 200, body: { candidates: cached, cached: true } };
+
+  let data;
+  try {
+    data = await textSearch(deps, q + ' ' + zip, MASK_TEXT_MATCH, 5);
+  } catch (e) {
+    deps.log('match textSearch failed:', e.status, JSON.stringify(e.detail));
+    return { status: 502, body: { error: 'lookup_unavailable' } };
+  }
+
+  const candidates = (data.places || []).map((p) => ({
+    placeId: p.id,
+    name: displayNameText(p.displayName),
+    address: p.formattedAddress || '',
+    primaryType: p.primaryType || '',
+    primaryTypeLabel: displayNameText(p.primaryTypeDisplayName),
+  }));
+  await cachePut(deps, matchKey, 'match', candidates);
+  return { status: 200, body: { candidates } };
+}
+
+// ---------- deps ----------
+function makeDeps() {
+  return {
+    fetch: globalThis.fetch,
+    googleKey: process.env.GOOGLE_PLACES_KEY || '',
+    supabaseUrl: process.env.SUPABASE_URL || '',
+    supabaseKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+    rateSalt: process.env.RATE_SALT || '',
+    now: () => Date.now(),
+    log: (...a) => console.warn('[review-gap]', ...a),
+  };
+}
+
 // ---------- response helper ----------
 function sendJson(res, status, obj) {
   const payload = JSON.stringify(obj);
@@ -177,9 +348,33 @@ function sendJson(res, status, obj) {
   else { res.statusCode = status; res.end(payload); }
 }
 
-// ---------- handler (filled in Task 3) ----------
+// ---------- handler ----------
 async function handler(req, res) {
-  return sendJson(res, 501, { error: 'not_implemented' });
+  if (req.method !== 'POST') return sendJson(res, 405, { error: 'method_not_allowed' });
+  if (process.env.REVIEW_GAP_ENABLED !== 'true') return sendJson(res, 503, { error: 'disabled' });
+
+  let body = req.body;
+  if (typeof body === 'string') {
+    try { body = JSON.parse(body || '{}'); } catch (e) { return sendJson(res, 400, { error: 'bad_json' }); }
+  }
+  if (!body || typeof body !== 'object') body = {};
+
+  const deps = makeDeps();
+  if (!deps.googleKey) return sendJson(res, 503, { error: 'disabled' });
+
+  try {
+    if (body.mode === 'match') {
+      const r = await runMatch(deps, body);
+      return sendJson(res, r.status, r.body);
+    }
+    if (body.mode === 'report') {
+      return sendJson(res, 501, { error: 'not_implemented' });
+    }
+    return sendJson(res, 400, { error: 'bad_mode' });
+  } catch (e) {
+    deps.log('unhandled:', (e && e.stack) || e);
+    return sendJson(res, 500, { error: 'server_error' });
+  }
 }
 
 module.exports = handler;
@@ -187,4 +382,5 @@ module.exports.default = handler;
 module.exports._internal = {
   TRADES, buildStandings, computeVelocity, normalizeCompetitor, cityFromAddress,
   displayNameText, sha1, sha256, isFiveDigitZip, round,
+  runMatch, makeDeps,
 };

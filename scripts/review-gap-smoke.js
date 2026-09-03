@@ -109,9 +109,46 @@ async function main() {
     process.exit(failures ? 1 : 0);
   }
 
-  // Live checks are added in Task 3 (match) and Task 4 (report). Until then:
-  console.log('No --unit flag. Live match/report checks are added in Tasks 3 and 4.');
-  process.exit(0);
+  const need = (k) => {
+    if (!process.env[k]) { console.log('SKIP live checks: ' + k + ' not in .env.local'); return false; }
+    return true;
+  };
+  if (!need('GOOGLE_PLACES_KEY')) process.exit(0);
+
+  const { runMatch, runReport, makeDeps } = require('../stitch/api/review-gap.js')._internal;
+  const deps = makeDeps();
+  const name = args.name || "Bob's HVAC";
+  const zip = args.zip || '30301';
+  const trade = args.trade || 'hvac';
+
+  const wantMatch = args.match || args._.includes('match') || (!args.report && !args._.includes('report'));
+  const wantReport = args.report || args._.includes('report') || (!args.match && !args._.includes('match'));
+
+  let placeId = args.place || null;
+
+  if (wantMatch) {
+    console.log('\n--- match ---');
+    const m = await runMatch(deps, { business_name: name, zip });
+    console.log('status', m.status);
+    console.log(JSON.stringify(m.body, null, 2));
+    assert(m.status === 200, 'match returns 200');
+    assert(Array.isArray(m.body.candidates), 'match body has a candidates array');
+    if (m.body.candidates && m.body.candidates.length) {
+      assert(m.body.candidates.every((c) => c.placeId && c.name), 'every candidate has a placeId and name');
+      if (!placeId) placeId = m.body.candidates[0].placeId;
+    } else {
+      console.log('(match returned zero candidates — expected for a made-up name; report step needs --place)');
+    }
+  }
+
+  if (wantReport && !placeId) {
+    console.log('\nSKIP report: no placeId (pass --place <id> or use a real --name/--zip that matches)');
+  } else if (wantReport) {
+    console.log('\n--- report --- (added in Task 4)');
+  }
+
+  console.log(failures ? `\n${failures} failure(s)` : '\nall checks passed');
+  process.exit(failures ? 1 : 0);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });
