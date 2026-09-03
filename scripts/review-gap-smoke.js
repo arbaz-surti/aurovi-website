@@ -68,7 +68,7 @@ function unitTests() {
   assert(s.standings.filter((x) => x.isYou).length === 1, 'own listing is not double-counted from the pool');
   assert(s.competitorCount === 6, 'competitorCount reflects the filtered pool size before truncation');
 
-  console.log('buildStandings — zero-review target');
+  console.log('buildStandings: zero-review target');
   const s0 = buildStandings({ placeId: 'YOU', name: 'New Co', rating: null, userRatingCount: undefined }, comps.slice(0, 5));
   assert(s0.you.userRatingCount === 0, 'missing userRatingCount coerces to 0');
   assert(s0.yourRank === s0.fieldSize, 'zero-review target ranks last');
@@ -137,7 +137,7 @@ async function main() {
       assert(m.body.candidates.every((c) => c.placeId && c.name), 'every candidate has a placeId and name');
       if (!placeId) placeId = m.body.candidates[0].placeId;
     } else {
-      console.log('(match returned zero candidates — expected for a made-up name; report step needs --place)');
+      console.log('(match returned zero candidates; expected for a made-up name, report step needs --place)');
     }
   }
 
