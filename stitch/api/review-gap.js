@@ -24,10 +24,10 @@ const crypto = require('crypto');
 // Retarget the magnet at a different avatar by changing this object (and the one
 // in report.js). Nothing else in this file is trade-specific.
 const TRADES = {
-  hvac:       { primaryType: 'hvac_contractor',     searchLabel: 'HVAC contractor' },
-  plumbing:   { primaryType: 'plumber',             searchLabel: 'plumber' },
-  electrical: { primaryType: 'electrician',         searchLabel: 'electrician' },
-  pest:       { primaryType: 'pest_control_service', searchLabel: 'pest control' },
+  hvac:       { primaryType: null,         searchLabel: 'HVAC contractor' },
+  plumbing:   { primaryType: 'plumber',    searchLabel: 'plumber' },
+  electrical: { primaryType: 'electrician', searchLabel: 'electrician' },
+  pest:       { primaryType: null,         searchLabel: 'pest control' },
 };
 
 const MATCH_TTL_MS   = 2  * 24 * 60 * 60 * 1000;   // match cache: 2 days
@@ -192,11 +192,10 @@ async function placesFetch(deps, urlPath, { method = 'POST', mask, body } = {}) 
   return json || {};
 }
 
-function textSearch(deps, textQuery, mask, maxResultCount) {
-  return placesFetch(deps, '/places:searchText', {
-    mask,
-    body: { textQuery, maxResultCount, regionCode: 'US', languageCode: 'en' },
-  });
+function textSearch(deps, textQuery, mask, maxResultCount, locationBias) {
+  const body = { textQuery, maxResultCount, regionCode: 'US', languageCode: 'en' };
+  if (locationBias) body.locationBias = locationBias;
+  return placesFetch(deps, '/places:searchText', { mask, body });
 }
 
 function placeDetails(deps, placeId) {
@@ -210,6 +209,8 @@ function nearbySearch(deps, center, radius, primaryType) {
       includedPrimaryTypes: [primaryType],
       maxResultCount: 20,
       rankPreference: 'POPULARITY',
+      regionCode: 'US',
+      languageCode: 'en',
       locationRestriction: { circle: { center, radius } },
     },
   });
@@ -359,29 +360,48 @@ async function runReport(deps, body) {
   };
   if (!target.location) return { status: 502, body: { error: 'lookup_unavailable' } };
 
-  // 4. Competitor pool: Nearby at 10mi, retry at 20mi, then Text Search fallback.
+  // 4. Competitor pool.
+  //    plumbing / electrical have a Google Places type: Nearby at 10mi, retry at
+  //    20mi, then a Text Search top-up if still under 5 passing shops.
+  //    hvac / pest have no Places type: Text Search only, location-biased to the
+  //    target so results stay within roughly the same radius.
   const primaryType = TRADES[trade].primaryType;
   const passesFilter = (c) =>
     c.placeId && c.placeId !== target.placeId && c.businessStatus === 'OPERATIONAL' && typeof c.userRatingCount === 'number';
+  const enoughPassing = (arr) => arr.filter(passesFilter).length >= 5;
+  const city = cityFromAddress(target.address);
+  const compQuery = TRADES[trade].searchLabel + (city ? ' near ' + city : '');
 
   let radiusMiles = 10;
   let pool = [];
   try {
-    const near10 = await nearbySearch(deps, target.location, RADIUS_10MI, primaryType);
-    pool = (near10.places || []).map(normalizeCompetitor);
-
-    if (pool.filter(passesFilter).length < 5) {
-      radiusMiles = 20;
-      const near20 = await nearbySearch(deps, target.location, RADIUS_20MI, primaryType);
-      pool = (near20.places || []).map(normalizeCompetitor);
+    if (primaryType) {
+      const near10 = await nearbySearch(deps, target.location, RADIUS_10MI, primaryType);
+      pool = (near10.places || []).map(normalizeCompetitor);
+      if (!enoughPassing(pool)) {
+        radiusMiles = 20;
+        const near20 = await nearbySearch(deps, target.location, RADIUS_20MI, primaryType);
+        pool = (near20.places || []).map(normalizeCompetitor);
+      }
     }
 
-    if (pool.filter(passesFilter).length < 5) {
-      const city = cityFromAddress(target.address);
-      if (city) {
-        const ts = await textSearch(deps, TRADES[trade].searchLabel + ' near ' + city, MASK_TEXT_COMPETITORS, 20);
-        const merged = new Map();
-        for (const c of pool.concat((ts.places || []).map(normalizeCompetitor))) {
+    if (!enoughPassing(pool)) {
+      const firstRadius = primaryType ? RADIUS_20MI : RADIUS_10MI;
+      const ts = await textSearch(deps, compQuery, MASK_TEXT_COMPETITORS, 20, {
+        circle: { center: target.location, radius: firstRadius },
+      });
+      const merged = new Map();
+      for (const c of pool.concat((ts.places || []).map(normalizeCompetitor))) {
+        if (c.placeId) merged.set(c.placeId, c);
+      }
+      pool = Array.from(merged.values());
+
+      if (!primaryType && !enoughPassing(pool)) {
+        radiusMiles = 20;
+        const ts20 = await textSearch(deps, compQuery, MASK_TEXT_COMPETITORS, 20, {
+          circle: { center: target.location, radius: RADIUS_20MI },
+        });
+        for (const c of (ts20.places || []).map(normalizeCompetitor)) {
           if (c.placeId) merged.set(c.placeId, c);
         }
         pool = Array.from(merged.values());
