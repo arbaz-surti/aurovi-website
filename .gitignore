@@ -1,0 +1,10 @@
+# Environment variables (never commit)
+.env.local
+.env*.local
+
+# OS artifacts
+.DS_Store
+
+# Build and deployment
+.vercel/
+node_modules/
