@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Review Gap Report | Aurovi</title>
+<meta name="description" content="See where your Google review count ranks against the top shops in your trade nearby. Free standings, no email to see them."/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,100..900;1,9..144,100..900&amp;family=Inter:wght@100..900&amp;display=swap" rel="stylesheet"/>
+<style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fafaf8;
+            color: #1d1c17;
+            -webkit-font-smoothing: antialiased;
+        }
+        .font-serif { font-family: 'Fraunces', serif; }
+    </style>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "primary": "#D97706",
+              "on-primary": "#ffffff",
+              "secondary": "#9a4614",
+              "background": "#fafaf8",
+              "on-surface": "#1d1c17",
+              "on-surface-variant": "#554336",
+              "surface-container": "#f2ede5",
+              "surface-container-low": "#f8f3eb",
+              "surface-container-high": "#ece8e0",
+              "surface-container-highest": "#e7e2da",
+              "surface-container-lowest": "#ffffff",
+              "outline-variant": "#dbc2b0",
+              "primary-container": "#D97706",
+            },
+            fontFamily: {
+              "headline": ["Fraunces", "serif"],
+              "body": ["Inter", "sans-serif"],
+              "label": ["Inter", "sans-serif"]
+            },
+            borderRadius: {"DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem"},
+          },
+        },
+      }
+    </script>
+</head>
+<body class="bg-background text-on-surface">
+
+<!-- Minimal header: campaign page, no site nav, no competing CTAs. -->
+<header class="max-w-7xl mx-auto px-5 md:px-12 py-6">
+  <a href="https://aurovi.ai" class="flex items-center gap-1 w-fit">
+    <svg width="32" height="32" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+      <path d="M 32.1 13 A 14 14 0 1 1 7.9 13" stroke="#1F1A14" stroke-width="5" stroke-linecap="round"/>
+      <path d="M 7.9 13 A 14 14 0 0 1 32.1 13" stroke="#D97706" stroke-width="5" stroke-linecap="round"/>
+    </svg>
+    <span class="text-2xl font-serif font-bold text-primary">Aurovi</span>
+  </a>
+</header>
+
+<main class="max-w-3xl mx-auto px-5 md:px-12 pb-16">
+
+  <!-- 1. Intro + form -->
+  <div id="rg-form-wrap">
+    <div class="mb-8 md:mb-10">
+      <p class="text-xs font-label font-bold tracking-widest uppercase text-primary/60 mb-3">REVIEW GAP REPORT</p>
+      <h1 class="font-serif font-bold text-4xl md:text-5xl leading-[1.1] tracking-tight">Where do your Google reviews rank against the shops nearby?</h1>
+      <p class="font-body text-on-surface-variant text-lg mt-4">Enter your business, your ZIP, and your trade. See your review count next to the top five shops in your trade near you. The standings are free.</p>
+    </div>
+
+    <form id="rg-form" class="bg-surface-container-lowest rounded-xl shadow-sm p-6 md:p-8 space-y-5">
+      <div>
+        <label for="rg-business-name" class="font-body text-sm font-medium block mb-2">Business name</label>
+        <input id="rg-business-name" name="business_name" type="text" required autocomplete="organization"
+          placeholder="Exactly as it appears on your Google listing"
+          class="w-full sm:w-96 bg-white border border-outline-variant rounded-lg px-4 py-2.5 font-body focus:ring-2 focus:ring-primary focus:border-primary"/>
+      </div>
+
+      <div>
+        <label for="rg-zip" class="font-body text-sm font-medium block mb-2">ZIP code</label>
+        <input id="rg-zip" name="zip" type="text" required inputmode="numeric" pattern="\d{5}" maxlength="5"
+          placeholder="30301"
+          class="w-24 bg-white border border-outline-variant rounded-lg px-4 py-2.5 font-body focus:ring-2 focus:ring-primary focus:border-primary"/>
+      </div>
+
+      <div>
+        <label for="rg-trade" class="font-body text-sm font-medium block mb-2">Trade</label>
+        <select id="rg-trade" name="trade"
+          class="w-auto bg-white border border-outline-variant rounded-lg pl-4 pr-9 py-2.5 font-body focus:ring-2 focus:ring-primary focus:border-primary">
+          <option value="hvac">HVAC</option>
+          <option value="plumbing">Plumbing</option>
+          <option value="electrical">Electrical</option>
+          <option value="pest">Pest control</option>
+        </select>
+      </div>
+
+      <div class="text-center pt-1">
+        <button type="submit"
+          class="bg-primary text-on-primary rounded-lg px-10 py-3 font-body font-medium hover:opacity-90 active:scale-95 transition disabled:opacity-50 disabled:cursor-not-allowed">
+          See where I rank
+        </button>
+      </div>
+      <p id="rg-form-error" class="font-body text-sm text-red-600 text-center"></p>
+    </form>
+  </div>
+
+  <!-- 2. Confirm match -->
+  <div id="rg-confirm" class="hidden mt-8">
+    <div class="bg-surface-container-lowest rounded-xl shadow-sm p-6 md:p-8">
+      <p class="text-xs font-label font-bold tracking-widest uppercase text-primary/60 mb-3">STEP 2 OF 2</p>
+      <h2 class="font-serif font-bold text-2xl md:text-3xl mb-4">Is this your business?</h2>
+      <div id="rg-candidates" class="space-y-2"></div>
+      <p id="rg-confirm-error" class="font-body text-sm text-red-600 mt-3"></p>
+    </div>
+  </div>
+
+  <!-- 3. Standings -->
+  <div id="rg-standings" class="hidden mt-10">
+    <div class="h-px bg-outline-variant/30 mb-8"></div>
+    <p class="text-xs font-label font-bold tracking-widest uppercase text-primary/60 mb-3">YOUR STANDINGS</p>
+    <div id="rg-standings-table" class="overflow-x-auto"></div>
+    <p id="rg-headline" class="font-serif font-bold text-2xl md:text-3xl mt-6 leading-snug"></p>
+    <p id="rg-thin-note" class="font-body text-on-surface-variant mt-3"></p>
+  </div>
+
+  <!-- 4. Email unlock, shown together with the standings -->
+  <div id="rg-email-wrap" class="hidden mt-8">
+    <div class="bg-surface-container-low rounded-xl shadow-sm p-6 md:p-8">
+      <p class="font-body font-medium mb-1">Get the plan to close the gap.</p>
+      <p class="font-body text-sm text-on-surface-variant mb-4">How many reviews to pass each shop, how fast you are earning them now, the exact ask to use on the job, and a 30 day plan.</p>
+      <form id="rg-email-form" class="space-y-3">
+        <input type="text" name="hp_check" tabindex="-1" autocomplete="off"
+          class="absolute -left-[9999px] w-px h-px overflow-hidden" aria-hidden="true"/>
+        <div class="flex flex-wrap gap-3">
+          <input name="first_name" type="text" placeholder="First name"
+            class="w-40 bg-white border border-outline-variant rounded-lg px-4 py-2.5 font-body text-sm focus:ring-2 focus:ring-primary focus:border-primary"/>
+          <input name="email" type="email" required placeholder="Email address"
+            class="w-64 bg-white border border-outline-variant rounded-lg px-4 py-2.5 font-body text-sm focus:ring-2 focus:ring-primary focus:border-primary"/>
+        </div>
+        <div class="text-left">
+          <button type="submit"
+            class="bg-primary text-on-primary rounded-lg px-8 py-3 font-body font-medium hover:opacity-90 active:scale-95 transition">
+            Send me the plan
+          </button>
+        </div>
+        <p id="rg-email-error" class="font-body text-sm text-red-600"></p>
+      </form>
+      <p class="font-body text-xs text-on-surface-variant/70 mt-3">One email with your report. One follow-up.</p>
+    </div>
+  </div>
+
+  <!-- 5. The plan -->
+  <div id="rg-plan" class="hidden mt-10 space-y-10">
+    <div>
+      <div class="h-px bg-outline-variant/30 mb-8"></div>
+      <p class="text-xs font-label font-bold tracking-widest uppercase text-primary/60 mb-3">YOUR PLAN</p>
+      <h2 class="font-serif font-bold text-3xl md:text-4xl">Close the gap.</h2>
+    </div>
+    <div id="rg-catchup"></div>
+    <div id="rg-velocity"></div>
+    <div id="rg-ask-script"></div>
+    <div id="rg-plan-30"></div>
+    <div id="rg-bridge"></div>
+  </div>
+</main>
+
+<script src="report.js"></script>
+</body>
+</html>
