@@ -1,5 +1,5 @@
 /* ============================================================
-   Review Gap Report — smoke + unit checks (no test framework)
+   Review Gap Report - smoke + unit checks (no test framework)
      node scripts/review-gap-smoke.js --unit           offline, pure-function assertions
      node scripts/review-gap-smoke.js --match --name "Bob's HVAC" --zip 30301
      node scripts/review-gap-smoke.js --report --name "Bob's HVAC" --zip 30301 --trade hvac
@@ -97,6 +97,20 @@ function unitTests() {
   assert(cityFromAddress('123 Main St, Springfield, IL 62701, USA') === 'Springfield', 'parses city from a full US address');
   assert(cityFromAddress('Springfield, IL') === 'IL' || cityFromAddress('Springfield, IL') === 'Springfield', 'short address does not throw');
   assert(cityFromAddress('') === '', 'empty address -> empty string');
+
+  console.log('reportCacheKey');
+  const { reportCacheKey } = require('../stitch/api/review-gap.js')._internal;
+  assert(reportCacheKey('PID', 'hvac') !== reportCacheKey('PID', 'plumbing'), 'same placeId, different trade -> different cache key');
+  assert(reportCacheKey('PID', 'hvac') === 'PID|hvac', 'cache key format is placeId|trade');
+
+  console.log('milesBetween');
+  const { milesBetween } = require('../stitch/api/review-gap.js')._internal;
+  const phx = { latitude: 33.4484, longitude: -112.0740 };
+  const tus = { latitude: 32.2226, longitude: -110.9747 };
+  const d = milesBetween(phx, tus);
+  assert(d > 100 && d < 120, 'Phoenix to Tucson is about 110 miles');
+  assert(milesBetween(phx, null) === Infinity, 'missing point -> Infinity (filtered out)');
+  assert(milesBetween(phx, phx) < 0.001, 'same point -> ~0 miles');
 }
 
 async function main() {

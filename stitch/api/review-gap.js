@@ -1,5 +1,5 @@
 /* ============================================================
-   Review Gap Report — server function
+   Review Gap Report - server function
    Lead magnet for aurovi.ai/review-gap
    ============================================================
 
@@ -20,7 +20,7 @@
 
 const crypto = require('crypto');
 
-// ---------- Trade config — mirrors CONFIG.TRADES in stitch/review-gap/report.js ----------
+// ---------- Trade config: mirrors CONFIG.TRADES in stitch/review-gap/report.js ----------
 // Retarget the magnet at a different avatar by changing this object (and the one
 // in report.js). Nothing else in this file is trade-specific.
 const TRADES = {
@@ -40,16 +40,29 @@ const MONTH_MS       = 30.4 * 24 * 60 * 60 * 1000;
 const YEAR_MS        = 365.25 * 24 * 60 * 60 * 1000;
 
 const PLACES_BASE = 'https://places.googleapis.com/v1';
-const MASK_TEXT_MATCH        = 'places.id,places.displayName,places.formattedAddress,places.primaryType,places.primaryTypeDisplayName,places.location,places.rating,places.userRatingCount,places.businessStatus';
+const MASK_TEXT_MATCH = 'places.id,places.displayName,places.formattedAddress,places.primaryType,places.primaryTypeDisplayName';
 const MASK_DETAILS           = 'id,displayName,formattedAddress,primaryType,location,rating,userRatingCount,businessStatus,reviews';
 const MASK_NEARBY            = 'places.id,places.displayName,places.rating,places.userRatingCount,places.businessStatus';
-const MASK_TEXT_COMPETITORS  = 'places.id,places.displayName,places.location,places.rating,places.userRatingCount,places.businessStatus';
+const MASK_TEXT_COMPETITORS = 'places.id,places.displayName,places.location,places.rating,places.userRatingCount,places.businessStatus,places.primaryType';
 
 // ---------- pure helpers ----------
 function sha1(s)   { return crypto.createHash('sha1').update(String(s)).digest('hex'); }
 function sha256(s) { return crypto.createHash('sha256').update(String(s)).digest('hex'); }
 function isFiveDigitZip(s) { return /^\d{5}$/.test(String(s == null ? '' : s).trim()); }
+function reportCacheKey(placeId, trade) { return placeId + '|' + trade; }
 function round(n, places) { const f = Math.pow(10, places); return Math.round(n * f) / f; }
+
+// Straight-line miles between two { latitude, longitude } points. Infinity if either is missing.
+function milesBetween(a, b) {
+  if (!a || !b || typeof a.latitude !== 'number' || typeof b.latitude !== 'number') return Infinity;
+  const toRad = (d) => (d * Math.PI) / 180;
+  const R = 3958.8;
+  const dLat = toRad(b.latitude - a.latitude);
+  const dLng = toRad(b.longitude - a.longitude);
+  const s = Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.latitude)) * Math.cos(toRad(b.latitude)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
 
 function displayNameText(dn) {
   if (!dn) return '';
@@ -71,6 +84,8 @@ function normalizeCompetitor(p) {
     rating: typeof p.rating === 'number' ? p.rating : null,
     userRatingCount: typeof p.userRatingCount === 'number' ? p.userRatingCount : null,
     businessStatus: p.businessStatus || null,
+    primaryType: p.primaryType || null,
+    location: p.location || null,
   };
 }
 
@@ -199,7 +214,7 @@ function textSearch(deps, textQuery, mask, maxResultCount, locationBias) {
 }
 
 function placeDetails(deps, placeId) {
-  return placesFetch(deps, '/places/' + encodeURIComponent(placeId), { method: 'GET', mask: MASK_DETAILS });
+  return placesFetch(deps, '/places/' + encodeURIComponent(placeId) + '?languageCode=en&regionCode=US', { method: 'GET', mask: MASK_DETAILS });
 }
 
 function nearbySearch(deps, center, radius, primaryType) {
@@ -274,6 +289,10 @@ async function cachePut(deps, placeId, kind, payload) {
 
 async function rateLimited(deps, ipHash) {
   if (!deps.supabaseUrl || !deps.supabaseKey) return false;
+  if (!deps.rateSalt) {
+    deps.log('RATE_SALT is not set; skipping rate-limit so no unsalted IP hash is stored');
+    return false;
+  }
   try {
     const cutoff = new Date(deps.now() - RATE_WINDOW_MS).toISOString();
     const rows = await sbRequest(
@@ -332,6 +351,7 @@ async function runReport(deps, body) {
   const placeId = String(body.placeId || '').trim();
   const trade = String(body.trade || '').trim();
   if (!placeId || !TRADES[trade]) return { status: 400, body: { error: 'bad_input' } };
+  const cacheKey = reportCacheKey(placeId, trade);
 
   // 1. Rate limit (before the cache, per spec): every report lookup counts.
   if (await rateLimited(deps, body.ipHash)) {
@@ -339,7 +359,7 @@ async function runReport(deps, body) {
   }
 
   // 2. Cache.
-  const cached = await cacheGet(deps, placeId, 'report', REPORT_TTL_MS);
+  const cached = await cacheGet(deps, cacheKey, 'report', REPORT_TTL_MS);
   if (cached) return { status: 200, body: Object.assign({}, cached, { cached: true }) };
 
   // 3. Target details.
@@ -381,7 +401,11 @@ async function runReport(deps, body) {
       if (!enoughPassing(pool)) {
         radiusMiles = 20;
         const near20 = await nearbySearch(deps, target.location, RADIUS_20MI, primaryType);
-        pool = (near20.places || []).map(normalizeCompetitor);
+        const m = new Map();
+        for (const c of pool.concat((near20.places || []).map(normalizeCompetitor))) {
+          if (c.placeId) m.set(c.placeId, c);
+        }
+        pool = Array.from(m.values());
       }
     }
 
@@ -390,8 +414,11 @@ async function runReport(deps, body) {
       const ts = await textSearch(deps, compQuery, MASK_TEXT_COMPETITORS, 20, {
         circle: { center: target.location, radius: firstRadius },
       });
+      const tsRecords = (ts.places || [])
+        .map(normalizeCompetitor)
+        .filter((c) => milesBetween(target.location, c.location) <= radiusMiles);
       const merged = new Map();
-      for (const c of pool.concat((ts.places || []).map(normalizeCompetitor))) {
+      for (const c of pool.concat(tsRecords)) {
         if (c.placeId) merged.set(c.placeId, c);
       }
       pool = Array.from(merged.values());
@@ -401,7 +428,10 @@ async function runReport(deps, body) {
         const ts20 = await textSearch(deps, compQuery, MASK_TEXT_COMPETITORS, 20, {
           circle: { center: target.location, radius: RADIUS_20MI },
         });
-        for (const c of (ts20.places || []).map(normalizeCompetitor)) {
+        const ts20Records = (ts20.places || [])
+          .map(normalizeCompetitor)
+          .filter((c) => milesBetween(target.location, c.location) <= radiusMiles);
+        for (const c of ts20Records) {
           if (c.placeId) merged.set(c.placeId, c);
         }
         pool = Array.from(merged.values());
@@ -434,7 +464,7 @@ async function runReport(deps, body) {
     fetchedAt: new Date(deps.now()).toISOString(),
   };
 
-  await cachePut(deps, placeId, 'report', payload);
+  await cachePut(deps, cacheKey, 'report', payload);
   return { status: 200, body: payload };
 }
 
@@ -495,6 +525,6 @@ module.exports = handler;
 module.exports.default = handler;
 module.exports._internal = {
   TRADES, buildStandings, computeVelocity, normalizeCompetitor, cityFromAddress,
-  displayNameText, sha1, sha256, isFiveDigitZip, round,
+  displayNameText, sha1, sha256, isFiveDigitZip, round, reportCacheKey, milesBetween,
   runMatch, runReport, makeDeps,
 };

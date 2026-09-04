@@ -24,6 +24,8 @@ const N8N_REVIEW_GAP_WEBHOOK_URL = '';
 const API_BASE = '/api/review-gap';
 
 const CONFIG = {
+  // primaryType here mirrors the server's TRADES (stitch/api/review-gap.js) for retargeting.
+  // The client never reads it; the server copy is authoritative.
   TRADES: {
     hvac:       { label: 'HVAC',         primaryType: null },
     plumbing:   { label: 'Plumbing',     primaryType: 'plumber' },
@@ -83,7 +85,7 @@ function fmtDate(iso) {
 }
 function stars(rating) {
   if (typeof rating !== 'number') return '';
-  return '&#9733; ' + rating.toFixed(1);
+  return '★ ' + rating.toFixed(1);
 }
 
 // ---------- API ----------
@@ -199,6 +201,7 @@ async function runReport(placeId, trade) {
     }
 
     state.payload = body;
+    state.businessName = state.businessName || (body.you && body.you.name) || '';
     state.trade = body.trade || trade;
     renderStandings(body);
     hide('rg-confirm');
@@ -232,9 +235,9 @@ function revealStandingsFallback(message) {
 }
 
 function renderStandings(p) {
-  const rows = p.standings.map((row) => `
+  const rows = p.standings.map((row, i) => `
     <tr class="${row.isYou ? 'bg-primary/10 font-semibold' : ''}">
-      <td class="py-2 pr-4 text-on-surface-variant">${p.standings.indexOf(row) + 1}</td>
+      <td class="py-2 pr-4 text-on-surface-variant">${i + 1}</td>
       <td class="py-2 pr-4">
         ${esc(row.name)}
         ${row.isYou ? '<span class="ml-2 text-xs font-label uppercase tracking-widest bg-primary text-on-primary rounded px-1.5 py-0.5">You</span>' : ''}
@@ -260,7 +263,7 @@ function renderStandings(p) {
 
   $('rg-headline').textContent = buildHeadline(p);
 
-  if (p.competitorCount < 5) {
+  if (p.competitorCount > 0 && p.competitorCount < 5) {
     const label = (CONFIG.TRADES[p.trade] && CONFIG.TRADES[p.trade].label) || 'trade';
     $('rg-thin-note').textContent =
       `There are only ${p.competitorCount} other ${label} shops with reviews near you. That makes each review count for more here.`;
@@ -271,6 +274,10 @@ function renderStandings(p) {
 
 function buildHeadline(p) {
   if (p.you.userRatingCount === 0) return CONFIG.COPY.zeroReviewHeadline;
+  if (p.yourRank === 1 || p.gapToLeader === 0) {
+    const label = (CONFIG.TRADES[p.trade] && CONFIG.TRADES[p.trade].label) || 'trade';
+    return `You have the most Google reviews of any ${label} shop near you: ${p.you.userRatingCount.toLocaleString('en-US')}. Here is how to hold the lead.`;
+  }
   return `You rank #${p.yourRank} of ${p.fieldSize} nearby on Google reviews. The leader has ${p.leaderCount.toLocaleString('en-US')}. You have ${p.you.userRatingCount.toLocaleString('en-US')}.`;
 }
 
@@ -281,7 +288,7 @@ async function submitEmail(e) {
   const form = $('rg-email-form');
 
   // Honeypot: bots fill hidden fields. Pretend success, save nothing.
-  if (form.querySelector('input[name="hp_check"]').value) { revealPlan(); return; }
+  if (form.querySelector('input[name="hp_check"]')?.value) { revealPlan(); return; }
 
   const fd = new FormData(form);
   const firstName = (fd.get('first_name') || '').toString().trim();
@@ -403,7 +410,11 @@ function renderPlanStatic() {
 function buildVelocityLine(v, leaderName) {
   if (!v) return '';
   if (v.mode === 'rate') {
-    return `Google shows ${v.sampleSize} reviews for you, the newest from ${fmtDate(v.recentDate)}. That points to roughly ${v.estPerMonth} a month. At that pace, passing ${leaderName} takes about ${v.yearsToLeader} years.`;
+    let line = `Google shows ${v.sampleSize} reviews for you, the newest from ${fmtDate(v.recentDate)}. That points to roughly ${v.estPerMonth} a month.`;
+    if (typeof v.yearsToLeader === 'number' && v.yearsToLeader > 0) {
+      line += ` At that pace, passing ${leaderName} takes about ${v.yearsToLeader} years.`;
+    }
+    return line;
   }
   if (v.mode === 'recency') {
     return `Your most recent visible review is from ${fmtDate(v.recentDate)}.`;
