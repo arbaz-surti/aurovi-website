@@ -18,8 +18,8 @@ const SUPABASE_URL = 'https://yzzftkgfxjbipylckxbj.supabase.co';
 // anon key: public by design, safe in client code because of the INSERT-only RLS policy on `leads`.
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl6emZ0a2dmeGpiaXB5bGNreGJqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEwNzAwMjUsImV4cCI6MjA5NjY0NjAyNX0.mQVO5YZUnTTr6wImCtRmcta8JfrDbe681RKRa1ayz2w';
 // n8n "email a copy" (W-review-gap) webhook. The on-page plan renders regardless,
-// so this stays best-effort by design and is skipped while blank.
-const N8N_REVIEW_GAP_WEBHOOK_URL = '';
+// so this stays best-effort by design.
+const N8N_REVIEW_GAP_WEBHOOK_URL = 'https://n8n.arbazsurti.com/webhook/aurovi-review-gap-report';
 
 const API_BASE = '/api/review-gap';
 
@@ -54,7 +54,7 @@ const CONFIG = {
       'Reply to every review within a day. Google counts the response, and the next customer reads it.',
       'Have the office call every job the day after. If someone is unhappy, you want that call before they post.',
     ],
-    bridge: 'This is the review-request step Aurovi builds into your Jobber or Housecall Pro account, so it fires on every closed job instead of when someone remembers. If you want that set up, reply to this email.',
+    bridge: 'This is the review-request step Aurovi builds into how you already run jobs, so it fires on every closed job instead of when someone remembers. If you want that set up, reply to this email.',
   },
 };
 
