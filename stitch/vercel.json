@@ -6,8 +6,19 @@
       "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
+    },
+    {
+      "source": "/((?!demo-line(?:/|$)).*)",
+      "headers": [
         { "key": "Permissions-Policy", "value": "geolocation=(), microphone=(), camera=()" }
+      ]
+    },
+    {
+      "source": "/demo-line/:path*",
+      "headers": [
+        { "key": "Permissions-Policy", "value": "geolocation=(), microphone=(self), camera=()" }
       ]
     }
   ]
